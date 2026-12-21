@@ -1,13 +1,8 @@
 import type { Question } from "@/types/quiz";
 import AnswerButton, { type AnswerState } from "./AnswerButton";
+import { DifficultyBadge, CategoryBadge } from "./ui/Badges";
 
 const LETTERS = ["A", "B", "C", "D"];
-
-const DIFFICULTY_STYLES: Record<Question["difficulty"], string> = {
-  easy: "border-emerald-400/30 bg-emerald-500/10 text-emerald-300",
-  medium: "border-amber-400/30 bg-amber-500/10 text-amber-300",
-  hard: "border-rose-400/30 bg-rose-500/10 text-rose-300",
-};
 
 interface QuestionCardProps {
   question: Question;
@@ -34,21 +29,20 @@ export default function QuestionCard({
 }: QuestionCardProps) {
   const answered = selectedIndex !== null;
   const isCorrect = selectedIndex === question.correctIndex;
+  const correctAnswer = question.options[question.correctIndex];
 
   return (
-    <section key={question.id} className="animate-fade-up" aria-labelledby="question-text">
-      <div className="flex items-center justify-between gap-3">
+    <section className="animate-fade-up" aria-labelledby="question-text">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-violet-300" data-testid="question-number">
           Question {questionNumber} of {total}
         </p>
-        <span
-          className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${DIFFICULTY_STYLES[question.difficulty]}`}
-          data-testid="difficulty"
-        >
-          {question.difficulty}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <CategoryBadge>{question.category}</CategoryBadge>
+          <DifficultyBadge difficulty={question.difficulty} />
+        </div>
       </div>
-      <h2 id="question-text" className="mt-2 text-xl font-semibold leading-snug sm:text-2xl">
+      <h2 id="question-text" className="mt-3 text-xl font-semibold leading-snug sm:text-2xl">
         {question.question}
       </h2>
 
@@ -70,24 +64,16 @@ export default function QuestionCard({
           <div
             data-testid="feedback"
             className={`animate-fade-up rounded-2xl border px-4 py-3 ${
-              isCorrect
-                ? "border-emerald-400/40 bg-emerald-500/10"
-                : "border-rose-400/40 bg-rose-500/10"
+              isCorrect ? "border-emerald-400/40 bg-emerald-500/10" : "border-rose-400/40 bg-rose-500/10"
             }`}
           >
             <p className={`text-lg font-extrabold tracking-wide ${isCorrect ? "text-emerald-300" : "text-rose-300"}`}>
               {isCorrect ? "CORRECT! 🎉" : "WRONG! ❌"}
             </p>
             <p className="mt-1 text-sm text-slate-300">
-              {isCorrect ? (
-                <>
-                  Nice! <strong className="text-emerald-300">{question.options[question.correctIndex]}</strong> is right.
-                </>
-              ) : (
-                <>
-                  The right answer is <strong className="text-emerald-300">{question.options[question.correctIndex]}</strong>.
-                </>
-              )}
+              {isCorrect ? "Nice! " : "The right answer is "}
+              <strong className="text-emerald-300">{correctAnswer}</strong>
+              {isCorrect ? " is right." : "."}
             </p>
           </div>
         )}

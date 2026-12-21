@@ -1,27 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Question } from "@/types/quiz";
-import { fetchQuizQuestions } from "@/lib/triviaApi";
+import type { Category, Question, QuizSettings } from "@/types/quiz";
+import { getCategoryName, OPEN_TDB_CATEGORIES } from "@/lib/categories";
+import { fetchCategories, fetchLiveQuestions } from "@/lib/opentdb";
 import QuizHeader from "./QuizHeader";
 import ProgressBar from "./ProgressBar";
 import QuestionCard from "./QuestionCard";
 import QuizResults from "./QuizResults";
 import QuizStatus from "./QuizStatus";
+import StartScreen from "./StartScreen";
+import Button from "./ui/Button";
 
-const QUESTIONS_PER_GAME = 5;
-
-type Status = "loading" | "error" | "playing" | "finished";
+type Phase = "start" | "loading" | "playing" | "finished" | "problem";
 
 interface QuizProps {
   title: string;
-  category: string;
 }
 
-export default function Quiz({ title, category }: QuizProps) {
-  const total = QUESTIONS_PER_GAME;
-  const [status, setStatus] = useState<Status>("loading");
-  const [error, setError] = useState("");
+export default function Quiz({ title }: QuizProps) {
+  const [phase, setPhase] = useState<Phase>("start");
+  const [categories, setCategories] = useState<Category[]>(OPEN_TDB_CATEGORIES);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [settings, setSettings] = useState<QuizSettings | null>(null);
+  const [problem, setProblem] = useState("");
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -29,81 +31,108 @@ export default function Quiz({ title, category }: QuizProps) {
 
   // Ensures only the latest request updates state (e.g. after a quick Play Again).
   const requestId = useRef(0);
-  const started = useRef(false);
 
-  /** Fetches a fresh set of questions; the caller resets the game state first. */
-  function loadQuestions() {
+  useEffect(() => {
+    let active = true;
+    fetchCategories().then((list) => {
+      if (!active) return;
+      setCategories(list);
+      setCategoriesLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function startGame(next: QuizSettings) {
     const id = ++requestId.current;
-    fetchQuizQuestions(QUESTIONS_PER_GAME)
-      .then((fresh) => {
-        if (id !== requestId.current) return;
-        setQuestions(fresh);
-        setStatus("playing");
-      })
-      .catch((err: unknown) => {
-        if (id !== requestId.current) return;
-        setError(err instanceof Error ? err.message : "Could not load questions.");
-        setStatus("error");
-      });
-  }
-
-  function startNewGame() {
-    setStatus("loading");
-    setError("");
+    setSettings(next);
+    setPhase("loading");
+    setProblem("");
     setQuestions([]);
     setCurrentIndex(0);
     setSelectedIndex(null);
     setScore(0);
-    loadQuestions();
+
+    fetchLiveQuestions(next)
+      .then((fresh) => {
+        if (id !== requestId.current) return;
+        setQuestions(fresh);
+        setPhase("playing");
+      })
+      .catch((err: unknown) => {
+        if (id !== requestId.current) return;
+        setProblem(err instanceof Error ? err.message : "Could not load questions.");
+        setPhase("problem");
+      });
   }
 
-  useEffect(() => {
-    // Guard so React Strict Mode's double effect doesn't hit the rate-limited API twice.
-    if (started.current) return;
-    started.current = true;
-    loadQuestions();
-  }, []);
+  function backToStart() {
+    requestId.current++; // ignore any request still in flight
+    setPhase("start");
+    setScore(0);
+  }
 
+  const total = settings?.amount ?? 0;
   const question = questions[currentIndex];
   const answered = selectedIndex !== null;
-  const isLast = currentIndex === total - 1;
-  // Progress counts questions that have been answered.
-  const completed = status === "finished" ? total : status === "playing" ? currentIndex + (answered ? 1 : 0) : 0;
+  const isLast = currentIndex === questions.length - 1;
+  const completed = phase === "finished" ? total : phase === "playing" ? currentIndex + (answered ? 1 : 0) : 0;
+  const inGame = phase === "playing" || phase === "finished";
 
   function handleAnswer(index: number) {
     if (answered || !question) return; // only one answer per question
     setSelectedIndex(index);
-    if (index === question.correctIndex) {
-      setScore((s) => s + 1);
-    }
+    if (index === question.correctIndex) setScore((s) => s + 1);
   }
 
   function handleNext() {
     if (!answered) return;
     if (isLast) {
-      setStatus("finished");
+      setPhase("finished");
       return;
     }
     setCurrentIndex((i) => i + 1);
     setSelectedIndex(null);
   }
 
+  const subtitle = phase === "start" || !settings ? "Choose your challenge" : getCategoryName(settings.categoryId, categories);
+
   return (
     <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-2xl shadow-violet-950/50 backdrop-blur-xl sm:p-8">
-      <QuizHeader title={title} category={category} score={score} total={total} />
+      <QuizHeader title={title} subtitle={subtitle} score={inGame ? score : undefined} total={inGame ? total : undefined} />
 
-      <div className="mt-5">
-        <ProgressBar current={completed} total={total} />
-      </div>
+      {phase !== "start" && (
+        <div className="mt-5">
+          <ProgressBar current={completed} total={total || 1} />
+        </div>
+      )}
 
       <div className="mt-7">
-        {status === "loading" && <QuizStatus variant="loading" message="Loading fresh film questions…" />}
+        {phase === "start" && (
+          <StartScreen
+            categories={categories}
+            categoriesLoading={categoriesLoading}
+            initialSettings={settings}
+            onStart={startGame}
+          />
+        )}
 
-        {status === "error" && <QuizStatus variant="error" message={error} onRetry={startNewGame} />}
+        {phase === "loading" && <QuizStatus variant="loading" message="Loading fresh questions…" />}
 
-        {status === "finished" && <QuizResults score={score} total={total} onPlayAgain={startNewGame} />}
+        {phase === "problem" && (
+          <QuizStatus variant="error" title="We couldn't start this quiz" message={problem}>
+            <Button variant="secondary" onClick={backToStart}>
+              ← Change selection
+            </Button>
+          </QuizStatus>
+        )}
 
-        {status === "playing" && question && (
+        {phase === "finished" && settings && (
+          <QuizResults score={score} total={total} onPlayAgain={() => startGame(settings)} onBackToStart={backToStart} />
+        )}
+
+        {phase === "playing" && question && (
           <>
             <QuestionCard
               key={question.id}
@@ -113,16 +142,13 @@ export default function Quiz({ title, category }: QuizProps) {
               selectedIndex={selectedIndex}
               onAnswer={handleAnswer}
             />
-            <div className="mt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={handleNext}
-                disabled={!answered}
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 font-semibold text-white shadow-lg shadow-violet-900/40 transition-all hover:-translate-y-0.5 hover:shadow-violet-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none max-sm:w-full max-sm:justify-center"
-              >
-                {isLast ? "See Results" : "Next Question"}
-                <span aria-hidden>→</span>
-              </button>
+            <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <Button variant="secondary" onClick={backToStart} className="text-sm">
+                ← Quit to start
+              </Button>
+              <Button onClick={handleNext} disabled={!answered} fullWidthOnMobile>
+                {isLast ? "See Results" : "Next Question"} <span aria-hidden>→</span>
+              </Button>
             </div>
           </>
         )}

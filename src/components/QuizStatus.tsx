@@ -1,11 +1,15 @@
+import type { ReactNode } from "react";
+
 interface QuizStatusProps {
   variant: "loading" | "error";
-  message: string;
-  onRetry?: () => void;
+  message: ReactNode;
+  title?: string;
+  /** Buttons or other actions shown under the message. */
+  children?: ReactNode;
 }
 
-/** Loading spinner or error message shown in place of a question. */
-export default function QuizStatus({ variant, message, onRetry }: QuizStatusProps) {
+/** Loading spinner or a friendly problem message shown in place of a question. */
+export default function QuizStatus({ variant, message, title, children }: QuizStatusProps) {
   return (
     <section
       className="flex min-h-[22rem] animate-fade-up flex-col items-center justify-center gap-4 text-center"
@@ -13,25 +17,15 @@ export default function QuizStatus({ variant, message, onRetry }: QuizStatusProp
       data-testid={`quiz-${variant}`}
     >
       {variant === "loading" ? (
-        <span
-          aria-hidden
-          className="size-12 animate-spin rounded-full border-4 border-white/10 border-t-violet-400"
-        />
+        <span aria-hidden className="size-12 animate-spin rounded-full border-4 border-white/10 border-t-violet-400" />
       ) : (
-        <span aria-hidden className="text-4xl">🎬</span>
+        <span aria-hidden className="text-4xl">🤔</span>
       )}
-
-      <p className={variant === "error" ? "max-w-sm text-rose-200" : "text-slate-300"}>{message}</p>
-
-      {onRetry && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 font-semibold text-white shadow-lg shadow-violet-900/40 transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
-        >
-          Try Again
-        </button>
-      )}
+      {title && <h2 className="text-xl font-semibold">{title}</h2>}
+      <div className={`max-w-md text-sm sm:text-base ${variant === "error" ? "text-slate-300" : "text-slate-300"}`}>
+        {message}
+      </div>
+      {children && <div className="mt-2 flex w-full flex-col items-center gap-3">{children}</div>}
     </section>
   );
 }

@@ -1,7 +1,10 @@
+import Button from "./ui/Button";
+
 interface QuizResultsProps {
   score: number;
   total: number;
   onPlayAgain: () => void;
+  onBackToStart: () => void;
 }
 
 interface ResultMessage {
@@ -25,7 +28,7 @@ function getResultMessage(score: number, total: number): ResultMessage {
   return { emoji: "💪", title: "Tough round!", message: "Don't give up — now you know the answers, try once more!" };
 }
 
-export default function QuizResults({ score, total, onPlayAgain }: QuizResultsProps) {
+export default function QuizResults({ score, total, onPlayAgain, onBackToStart }: QuizResultsProps) {
   const { emoji, title, message } = getResultMessage(score, total);
   const percent = Math.round((score / total) * 100);
 
@@ -48,13 +51,14 @@ export default function QuizResults({ score, total, onPlayAgain }: QuizResultsPr
 
       <p className="mx-auto mt-5 max-w-md text-base text-slate-300">{message}</p>
 
-      <button
-        type="button"
-        onClick={onPlayAgain}
-        className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-8 py-3.5 font-semibold text-white shadow-lg shadow-violet-900/40 transition-all hover:-translate-y-0.5 hover:shadow-violet-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 max-sm:w-full max-sm:justify-center"
-      >
-        <span aria-hidden>↻</span> Play Again
-      </button>
+      <div className="mt-8 flex flex-col-reverse items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+        <Button variant="secondary" onClick={onBackToStart}>
+          <span aria-hidden>⌂</span> Return to Start Screen
+        </Button>
+        <Button onClick={onPlayAgain} className="px-8">
+          <span aria-hidden>↻</span> Play Again
+        </Button>
+      </div>
     </section>
   );
 }

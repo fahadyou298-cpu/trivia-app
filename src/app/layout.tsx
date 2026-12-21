@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Trivia Challenge",
-  description: "Test your movie knowledge with 5 random film questions from Open Trivia DB.",
+  description: "Pick a category and difficulty and test your knowledge with live Open Trivia DB questions.",
 };
 
 export const viewport: Viewport = {
