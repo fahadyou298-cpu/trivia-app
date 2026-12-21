@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Category, Question, QuizSettings } from "@/types/quiz";
+import type { Category, Question, QuizProblem, QuizSettings } from "@/types/quiz";
 import { getCategoryName, OPEN_TDB_CATEGORIES } from "@/lib/categories";
-import { fetchCategories, fetchLiveQuestions } from "@/lib/opentdb";
+import { fetchCategories, fetchLiveQuestions, QuizProblemError } from "@/lib/opentdb";
 import QuizHeader from "./QuizHeader";
 import ProgressBar from "./ProgressBar";
 import QuestionCard from "./QuestionCard";
 import QuizResults from "./QuizResults";
 import QuizStatus from "./QuizStatus";
+import QuizProblemView from "./QuizProblemView";
 import StartScreen from "./StartScreen";
 import Button from "./ui/Button";
 
@@ -23,7 +24,7 @@ export default function Quiz({ title }: QuizProps) {
   const [categories, setCategories] = useState<Category[]>(OPEN_TDB_CATEGORIES);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [settings, setSettings] = useState<QuizSettings | null>(null);
-  const [problem, setProblem] = useState("");
+  const [problem, setProblem] = useState<QuizProblem | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
@@ -48,7 +49,7 @@ export default function Quiz({ title }: QuizProps) {
     const id = ++requestId.current;
     setSettings(next);
     setPhase("loading");
-    setProblem("");
+    setProblem(null);
     setQuestions([]);
     setCurrentIndex(0);
     setSelectedIndex(null);
@@ -62,7 +63,11 @@ export default function Quiz({ title }: QuizProps) {
       })
       .catch((err: unknown) => {
         if (id !== requestId.current) return;
-        setProblem(err instanceof Error ? err.message : "Could not load questions.");
+        setProblem(
+          err instanceof QuizProblemError
+            ? err.problem
+            : { kind: "error", settings: next, message: "Could not load questions. Please try again." },
+        );
         setPhase("problem");
       });
   }
@@ -102,7 +107,7 @@ export default function Quiz({ title }: QuizProps) {
     <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-2xl shadow-violet-950/50 backdrop-blur-xl sm:p-8">
       <QuizHeader title={title} subtitle={subtitle} score={inGame ? score : undefined} total={inGame ? total : undefined} />
 
-      {phase !== "start" && (
+      {inGame && (
         <div className="mt-5">
           <ProgressBar current={completed} total={total || 1} />
         </div>
@@ -120,12 +125,8 @@ export default function Quiz({ title }: QuizProps) {
 
         {phase === "loading" && <QuizStatus variant="loading" message="Loading fresh questions…" />}
 
-        {phase === "problem" && (
-          <QuizStatus variant="error" title="We couldn't start this quiz" message={problem}>
-            <Button variant="secondary" onClick={backToStart}>
-              ← Change selection
-            </Button>
-          </QuizStatus>
+        {phase === "problem" && problem && (
+          <QuizProblemView problem={problem} categories={categories} onTry={startGame} onBackToStart={backToStart} />
         )}
 
         {phase === "finished" && settings && (

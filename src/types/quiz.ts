@@ -7,12 +7,27 @@ export interface Category {
   name: string;
 }
 
+export const QUESTION_COUNTS = [5, 10, 15] as const;
+export type QuestionCount = (typeof QUESTION_COUNTS)[number];
+
 /** What the player picks on the start screen. */
 export interface QuizSettings {
   categoryId: number;
   difficulty: Difficulty;
-  amount: number;
+  amount: QuestionCount;
 }
+
+/** Another selection the player can switch to when theirs can't be played. */
+export interface QuizAlternative {
+  settings: QuizSettings;
+  /** How many questions are available for that selection, if known. */
+  available: number | null;
+}
+
+/** Why a quiz couldn't start, with what the player can do instead. */
+export type QuizProblem =
+  | { kind: "insufficient"; settings: QuizSettings; available: number | null; alternatives: QuizAlternative[] }
+  | { kind: "error"; settings: QuizSettings; message: string };
 
 /** A quiz question ready for the UI: decoded text and shuffled options. */
 export interface Question {
