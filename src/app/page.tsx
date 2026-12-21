@@ -1,5 +1,5 @@
 import Quiz from "@/components/Quiz";
-import { QUIZ_CATEGORY, questions } from "@/data/questions";
+import { FILM_CATEGORY_NAME } from "@/lib/triviaApi";
 
 export default function Home() {
   return (
@@ -9,7 +9,7 @@ export default function Home() {
       <div aria-hidden className="pointer-events-none absolute -right-20 bottom-10 size-80 rounded-full bg-cyan-500/20 blur-3xl animate-float [animation-delay:-4s]" />
 
       <div className="relative z-10 flex w-full justify-center">
-        <Quiz title="Trivia Challenge" category={QUIZ_CATEGORY} questions={questions} />
+        <Quiz title="Trivia Challenge" category={FILM_CATEGORY_NAME} />
       </div>
     </main>
   );

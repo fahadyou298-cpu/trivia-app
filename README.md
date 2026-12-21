@@ -1,12 +1,13 @@
 # Trivia Challenge
 
-A modern, responsive General Knowledge trivia quiz built with **Next.js**, **React**, **TypeScript** and **Tailwind CSS**.
+A modern, responsive movie trivia quiz built with **Next.js**, **React**, **TypeScript** and **Tailwind CSS**.
 
-- 5 multiple-choice questions, 4 options each, one correct answer
+- Questions come live from the [Open Trivia DB](https://opentdb.com) (category 11, Entertainment: Film): 50 are fetched per game and 5 picked at random
+- Each question has 4 shuffled options (one correct), with HTML entities decoded to plain text
 - Instant CORRECT / WRONG feedback — correct answer in green, wrong pick in red
 - One answer per question; score only increases on correct answers
 - Progress bar, "Question X of 5" and a live score
-- Results screen with a personalised message and **Play Again** (full reset)
+- Results screen with a personalised message and **Play Again** (fetches fresh questions and fully resets)
 - Works on desktop, tablet and mobile
 
 ## Project structure
@@ -21,8 +22,14 @@ src/
     QuestionCard.tsx  question, answers and feedback
     AnswerButton.tsx  a single answer option
     QuizResults.tsx   final score, message, Play Again
-  data/questions.ts   the quiz questions
-  types/quiz.ts       shared types
+    QuizStatus.tsx    loading / error state
+  lib/
+    triviaApi.ts      fetch, validate, pick and format questions
+    decodeHtml.ts     HTML entity decoding
+    shuffle.ts        Fisher–Yates shuffle
+  types/
+    opentdb.ts        Open Trivia DB API response types
+    quiz.ts           question type used by the UI
 ```
 
 ## Run locally

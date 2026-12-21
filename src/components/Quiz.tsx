@@ -1,33 +1,77 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Question } from "@/types/quiz";
+import { fetchQuizQuestions } from "@/lib/triviaApi";
 import QuizHeader from "./QuizHeader";
 import ProgressBar from "./ProgressBar";
 import QuestionCard from "./QuestionCard";
 import QuizResults from "./QuizResults";
+import QuizStatus from "./QuizStatus";
+
+const QUESTIONS_PER_GAME = 5;
+
+type Status = "loading" | "error" | "playing" | "finished";
 
 interface QuizProps {
   title: string;
   category: string;
-  questions: Question[];
 }
 
-export default function Quiz({ title, category, questions }: QuizProps) {
-  const total = questions.length;
+export default function Quiz({ title, category }: QuizProps) {
+  const total = QUESTIONS_PER_GAME;
+  const [status, setStatus] = useState<Status>("loading");
+  const [error, setError] = useState("");
+  const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [score, setScore] = useState(0);
-  const [finished, setFinished] = useState(false);
+
+  // Ensures only the latest request updates state (e.g. after a quick Play Again).
+  const requestId = useRef(0);
+  const started = useRef(false);
+
+  /** Fetches a fresh set of questions; the caller resets the game state first. */
+  function loadQuestions() {
+    const id = ++requestId.current;
+    fetchQuizQuestions(QUESTIONS_PER_GAME)
+      .then((fresh) => {
+        if (id !== requestId.current) return;
+        setQuestions(fresh);
+        setStatus("playing");
+      })
+      .catch((err: unknown) => {
+        if (id !== requestId.current) return;
+        setError(err instanceof Error ? err.message : "Could not load questions.");
+        setStatus("error");
+      });
+  }
+
+  function startNewGame() {
+    setStatus("loading");
+    setError("");
+    setQuestions([]);
+    setCurrentIndex(0);
+    setSelectedIndex(null);
+    setScore(0);
+    loadQuestions();
+  }
+
+  useEffect(() => {
+    // Guard so React Strict Mode's double effect doesn't hit the rate-limited API twice.
+    if (started.current) return;
+    started.current = true;
+    loadQuestions();
+  }, []);
 
   const question = questions[currentIndex];
   const answered = selectedIndex !== null;
   const isLast = currentIndex === total - 1;
   // Progress counts questions that have been answered.
-  const completed = finished ? total : currentIndex + (answered ? 1 : 0);
+  const completed = status === "finished" ? total : status === "playing" ? currentIndex + (answered ? 1 : 0) : 0;
 
   function handleAnswer(index: number) {
-    if (answered) return; // only one answer per question
+    if (answered || !question) return; // only one answer per question
     setSelectedIndex(index);
     if (index === question.correctIndex) {
       setScore((s) => s + 1);
@@ -37,18 +81,11 @@ export default function Quiz({ title, category, questions }: QuizProps) {
   function handleNext() {
     if (!answered) return;
     if (isLast) {
-      setFinished(true);
+      setStatus("finished");
       return;
     }
     setCurrentIndex((i) => i + 1);
     setSelectedIndex(null);
-  }
-
-  function handlePlayAgain() {
-    setCurrentIndex(0);
-    setSelectedIndex(null);
-    setScore(0);
-    setFinished(false);
   }
 
   return (
@@ -60,9 +97,13 @@ export default function Quiz({ title, category, questions }: QuizProps) {
       </div>
 
       <div className="mt-7">
-        {finished ? (
-          <QuizResults score={score} total={total} onPlayAgain={handlePlayAgain} />
-        ) : (
+        {status === "loading" && <QuizStatus variant="loading" message="Loading fresh film questions…" />}
+
+        {status === "error" && <QuizStatus variant="error" message={error} onRetry={startNewGame} />}
+
+        {status === "finished" && <QuizResults score={score} total={total} onPlayAgain={startNewGame} />}
+
+        {status === "playing" && question && (
           <>
             <QuestionCard
               key={question.id}
