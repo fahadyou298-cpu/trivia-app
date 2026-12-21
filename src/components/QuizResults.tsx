@@ -5,6 +5,8 @@ interface QuizResultsProps {
   total: number;
   onPlayAgain: () => void;
   onBackToStart: () => void;
+  /** e.g. "General Knowledge · Easy · Live Questions" */
+  summary?: string;
 }
 
 interface ResultMessage {
@@ -28,7 +30,7 @@ function getResultMessage(score: number, total: number): ResultMessage {
   return { emoji: "💪", title: "Tough round!", message: "Don't give up — now you know the answers, try once more!" };
 }
 
-export default function QuizResults({ score, total, onPlayAgain, onBackToStart }: QuizResultsProps) {
+export default function QuizResults({ score, total, onPlayAgain, onBackToStart, summary }: QuizResultsProps) {
   const { emoji, title, message } = getResultMessage(score, total);
   const percent = Math.round((score / total) * 100);
 
@@ -41,6 +43,11 @@ export default function QuizResults({ score, total, onPlayAgain, onBackToStart }
       <h2 id="results-title" className="mt-5 text-2xl font-bold sm:text-3xl">
         {title}
       </h2>
+      {summary && (
+        <p className="mt-1 text-sm text-slate-400" data-testid="results-summary">
+          {summary}
+        </p>
+      )}
 
       <p className="mt-4 text-sm font-semibold uppercase tracking-widest text-slate-400">Your final score</p>
       <p className="mt-1 text-6xl font-extrabold tabular-nums" data-testid="final-score">

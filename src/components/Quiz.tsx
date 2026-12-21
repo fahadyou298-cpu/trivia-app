@@ -15,6 +15,7 @@ import QuizStatus from "./QuizStatus";
 import QuizProblemView from "./QuizProblemView";
 import StartScreen from "./StartScreen";
 import BackupNotification from "./BackupNotification";
+import { SOURCE_LABELS } from "./SourceSelector";
 import Button from "./ui/Button";
 
 type Phase = "start" | "loading" | "playing" | "finished" | "problem";
@@ -113,14 +114,17 @@ export default function Quiz({ title }: QuizProps) {
     setSelectedIndex(null);
   }
 
-  const subtitle = phase === "start" || !settings ? "Choose your challenge" : getCategoryName(settings.categoryId, categories);
+  const categoryName = settings ? getCategoryName(settings.categoryId, categories) : "";
+  const subtitle = phase === "start" || !settings ? "Choose your challenge" : categoryName;
+  const sourceLabel = usedBackup ? "Backup questions" : settings ? SOURCE_LABELS[settings.source] : "";
+  const difficultyLabel = settings ? settings.difficulty[0].toUpperCase() + settings.difficulty.slice(1) : "";
 
   return (
     <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-2xl shadow-violet-950/50 backdrop-blur-xl sm:p-8">
       <QuizHeader title={title} subtitle={subtitle} score={inGame ? score : undefined} total={inGame ? total : undefined} />
 
       {inGame && usedBackup && settings && (
-        <BackupNotification categoryName={getCategoryName(settings.categoryId, categories)} />
+        <BackupNotification categoryName={categoryName} />
       )}
 
       {inGame && (
@@ -139,7 +143,12 @@ export default function Quiz({ title }: QuizProps) {
           />
         )}
 
-        {phase === "loading" && <QuizStatus variant="loading" message="Loading fresh questions…" />}
+        {phase === "loading" && (
+          <QuizStatus
+            variant="loading"
+            message={settings?.source === "local" ? "Shuffling your questions…" : "Loading fresh questions from Open Trivia DB…"}
+          />
+        )}
 
         {phase === "problem" && problem && (
           <QuizProblemView
@@ -155,7 +164,13 @@ export default function Quiz({ title }: QuizProps) {
         )}
 
         {phase === "finished" && settings && (
-          <QuizResults score={score} total={total} onPlayAgain={() => startGame(settings)} onBackToStart={backToStart} />
+          <QuizResults
+            score={score}
+            total={total}
+            summary={`${categoryName} · ${difficultyLabel} · ${sourceLabel}`}
+            onPlayAgain={() => startGame(settings)}
+            onBackToStart={backToStart}
+          />
         )}
 
         {phase === "playing" && question && (
@@ -167,6 +182,8 @@ export default function Quiz({ title }: QuizProps) {
               total={total}
               selectedIndex={selectedIndex}
               onAnswer={handleAnswer}
+              sourceLabel={sourceLabel}
+              isBackup={usedBackup}
             />
             <div className="mt-2 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Button variant="secondary" onClick={backToStart} className="text-sm">

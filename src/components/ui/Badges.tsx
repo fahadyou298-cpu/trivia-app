@@ -24,3 +24,14 @@ export function CategoryBadge({ children }: { children: ReactNode }) {
     </span>
   );
 }
+
+export function SourceBadge({ children, backup = false }: { children: ReactNode; backup?: boolean }) {
+  return (
+    <span
+      className={`${base} ${backup ? "border-amber-400/40 bg-amber-500/10 text-amber-200" : "border-violet-400/30 bg-violet-500/10 text-violet-200"}`}
+      data-testid="source"
+    >
+      {children}
+    </span>
+  );
+}

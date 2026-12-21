@@ -1,6 +1,6 @@
 import type { Question } from "@/types/quiz";
 import AnswerButton, { type AnswerState } from "./AnswerButton";
-import { DifficultyBadge, CategoryBadge } from "./ui/Badges";
+import { CategoryBadge, DifficultyBadge, SourceBadge } from "./ui/Badges";
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -11,6 +11,9 @@ interface QuestionCardProps {
   /** Index of the option the player picked, or null if not answered yet. */
   selectedIndex: number | null;
   onAnswer: (index: number) => void;
+  /** Where the question came from, e.g. "Live Questions". */
+  sourceLabel: string;
+  isBackup?: boolean;
 }
 
 function getAnswerState(index: number, selected: number | null, correct: number): AnswerState {
@@ -26,6 +29,8 @@ export default function QuestionCard({
   total,
   selectedIndex,
   onAnswer,
+  sourceLabel,
+  isBackup = false,
 }: QuestionCardProps) {
   const answered = selectedIndex !== null;
   const isCorrect = selectedIndex === question.correctIndex;
@@ -38,6 +43,7 @@ export default function QuestionCard({
           Question {questionNumber} of {total}
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          <SourceBadge backup={isBackup}>{sourceLabel}</SourceBadge>
           <CategoryBadge>{question.category}</CategoryBadge>
           <DifficultyBadge difficulty={question.difficulty} />
         </div>

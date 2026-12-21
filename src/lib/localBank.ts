@@ -15,6 +15,14 @@ export function getLocalCategories(): Category[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Total local questions per difficulty for a category. */
+export function getLocalCounts(categoryId: number): Record<Difficulty, number> {
+  return Object.fromEntries(DIFFICULTIES.map((d) => [d, LOCAL_QUESTION_BANK[categoryId]?.[d]?.length ?? 0])) as Record<
+    Difficulty,
+    number
+  >;
+}
+
 export const hasLocalCategory = (categoryId: number) => categoryId in LOCAL_QUESTION_BANK;
 
 function rawQuestions(categoryId: number, difficulty: Difficulty): RawQuestion[] {

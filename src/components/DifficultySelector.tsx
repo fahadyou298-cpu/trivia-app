@@ -18,7 +18,7 @@ export default function DifficultySelector({ value, onChange }: DifficultySelect
       options={DIFFICULTIES.map((d) => ({
         value: d,
         label: (
-          <span className="capitalize">
+          <span className="whitespace-nowrap capitalize">
             <span aria-hidden className="mr-1.5 text-xs">{ICONS[d]}</span>
             {d}
           </span>

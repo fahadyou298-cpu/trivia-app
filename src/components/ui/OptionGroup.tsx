@@ -28,7 +28,7 @@ export default function OptionGroup<T extends string | number>({
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-semibold text-slate-300">{label}</legend>
-      <div className={`grid gap-2 ${columns === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+      <div className={`grid gap-2 ${columns === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-3"}`}>
         {options.map((option) => {
           const checked = option.value === value;
           return (
