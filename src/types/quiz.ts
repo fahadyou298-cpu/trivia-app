@@ -10,8 +10,12 @@ export interface Category {
 export const QUESTION_COUNTS = [5, 10, 15] as const;
 export type QuestionCount = (typeof QUESTION_COUNTS)[number];
 
+/** "live" = Open Trivia DB, "local" = the app's own question bank ("My Questions"). */
+export type QuestionSource = "live" | "local";
+
 /** What the player picks on the start screen. */
 export interface QuizSettings {
+  source: QuestionSource;
   categoryId: number;
   difficulty: Difficulty;
   amount: QuestionCount;
@@ -28,6 +32,8 @@ export interface QuizAlternative {
 export type QuizProblem =
   | { kind: "insufficient"; settings: QuizSettings; available: number | null; alternatives: QuizAlternative[] }
   | { kind: "exhausted"; settings: QuizSettings; alternatives: QuizAlternative[] }
+  /** Live questions failed and the backup bank can't cover this selection either. */
+  | { kind: "unavailable"; settings: QuizSettings; reason: "no-category" | "not-enough"; alternatives: QuizAlternative[] }
   | { kind: "error"; settings: QuizSettings; message: string };
 
 /** A quiz question ready for the UI: decoded text and shuffled options. */

@@ -7,6 +7,7 @@ import type {
 } from "@/types/opentdb";
 import type { Category, Difficulty, Question, QuizProblem, QuizSettings } from "@/types/quiz";
 import { suggestAlternatives } from "./alternatives";
+import { QuizProblemError } from "./quizErrors";
 import { getCategoryName, OPEN_TDB_CATEGORIES } from "./categories";
 import { isValidQuestion, normalizeQuestionText, toQuestion } from "./questionFormat";
 import { clearStoredToken, countSeenIn, getSeenQuestions, getStoredToken, storeToken } from "./questionHistory";
@@ -16,17 +17,15 @@ const BASE_URL = "https://opentdb.com";
 const RATE_LIMIT_WAIT_MS = 5500;
 const MAX_ATTEMPTS = 3;
 
-/** Thrown when the quiz can't start; carries details the UI can explain. */
-export class QuizProblemError extends Error {
-  constructor(public problem: QuizProblem) {
-    super(problem.kind);
-  }
-}
+/** Give up on a request after this long and treat the service as unreachable. */
+const REQUEST_TIMEOUT_MS = 8000;
+
+const fetchOptions = (): RequestInit => ({ cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, fetchOptions());
   if (!res.ok) throw new Error(`Trivia service responded with HTTP ${res.status}.`);
   return (await res.json()) as T;
 }
@@ -119,7 +118,7 @@ async function requestQuestions(settings: QuizSettings, amount: number): Promise
   let token = await getSessionToken();
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const res = await fetch(buildQuestionsUrl(settings, amount, token), { cache: "no-store" });
+    const res = await fetch(buildQuestionsUrl(settings, amount, token), fetchOptions());
 
     if (res.status !== 429) {
       if (!res.ok) throw new Error(`Trivia service responded with HTTP ${res.status}.`);

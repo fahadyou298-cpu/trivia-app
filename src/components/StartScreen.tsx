@@ -26,7 +26,7 @@ export default function StartScreen({ categories, categoriesLoading, initialSett
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!ready) return;
-    onStart({ categoryId, difficulty, amount });
+    onStart({ source: "live", categoryId, difficulty, amount });
   }
 
   return (

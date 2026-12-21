@@ -45,12 +45,33 @@ function describe(problem: QuizProblem, categoryName: string) {
           </>
         ),
       };
+    case "unavailable":
+      return {
+        title: "Live questions are unavailable",
+        message: (
+          <>
+            We couldn&apos;t reach Open Trivia DB, and the backup question bank{" "}
+            {problem.reason === "no-category" ? (
+              <>
+                has no <strong>{categoryName}</strong> questions
+              </>
+            ) : (
+              <>
+                doesn&apos;t have {amount} unplayed <strong>{difficulty}</strong> questions in{" "}
+                <strong>{categoryName}</strong>
+              </>
+            )}
+            . Please choose another category or difficulty, or try again in a moment.
+          </>
+        ),
+      };
     case "error":
       return { title: "We couldn't start this quiz", message: problem.message };
   }
 }
 
-function alternativeLabel(base: QuizSettings, alt: QuizSettings) {
+function alternativeLabel(base: QuizSettings, alt: QuizSettings, categories: Category[]) {
+  if (alt.categoryId !== base.categoryId) return `Try ${getCategoryName(alt.categoryId, categories)}`;
   if (alt.difficulty !== base.difficulty) return `Try ${alt.difficulty}`;
   if (alt.amount !== base.amount) return `Play ${alt.amount} questions instead`;
   return "Try again";
@@ -74,8 +95,8 @@ export default function QuizProblemView({
           <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-400">You could try</p>
           <div className="flex flex-wrap justify-center gap-2">
             {alternatives.map(({ settings, available }) => (
-              <Button key={`${settings.difficulty}-${settings.amount}`} onClick={() => onTry(settings)} className="text-sm">
-                {alternativeLabel(problem.settings, settings)}
+              <Button key={`${settings.categoryId}-${settings.difficulty}-${settings.amount}`} onClick={() => onTry(settings)} className="text-sm">
+                {alternativeLabel(problem.settings, settings, categories)}
                 {available !== null && <span className="text-xs font-normal opacity-80">(up to {available} left)</span>}
               </Button>
             ))}
@@ -83,7 +104,9 @@ export default function QuizProblemView({
         </div>
       )}
       <div className="flex flex-wrap justify-center gap-2">
-        {problem.kind === "error" && <Button onClick={() => onTry(problem.settings)}>Try again</Button>}
+        {(problem.kind === "error" || problem.kind === "unavailable") && (
+          <Button onClick={() => onTry(problem.settings)}>Try again</Button>
+        )}
         <Button variant="secondary" onClick={onBackToStart}>
           ← Change selection
         </Button>

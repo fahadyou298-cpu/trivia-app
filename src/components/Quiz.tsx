@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { Category, Question, QuizProblem, QuizSettings } from "@/types/quiz";
 import { getCategoryName, OPEN_TDB_CATEGORIES } from "@/lib/categories";
-import { fetchCategories, fetchLiveQuestions, QuizProblemError } from "@/lib/opentdb";
+import { fetchCategories } from "@/lib/opentdb";
+import { loadQuiz } from "@/lib/quizLoader";
+import { QuizProblemError } from "@/lib/quizErrors";
 import { clearQuestionHistory, markQuestionSeen } from "@/lib/questionHistory";
 import QuizHeader from "./QuizHeader";
 import ProgressBar from "./ProgressBar";
@@ -12,6 +14,7 @@ import QuizResults from "./QuizResults";
 import QuizStatus from "./QuizStatus";
 import QuizProblemView from "./QuizProblemView";
 import StartScreen from "./StartScreen";
+import BackupNotification from "./BackupNotification";
 import Button from "./ui/Button";
 
 type Phase = "start" | "loading" | "playing" | "finished" | "problem";
@@ -30,6 +33,7 @@ export default function Quiz({ title }: QuizProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [score, setScore] = useState(0);
+  const [usedBackup, setUsedBackup] = useState(false);
 
   // Ensures only the latest request updates state (e.g. after a quick Play Again).
   const requestId = useRef(0);
@@ -55,11 +59,13 @@ export default function Quiz({ title }: QuizProps) {
     setCurrentIndex(0);
     setSelectedIndex(null);
     setScore(0);
+    setUsedBackup(false);
 
-    fetchLiveQuestions(next)
-      .then((fresh) => {
+    loadQuiz(next)
+      .then((loaded) => {
         if (id !== requestId.current) return;
-        setQuestions(fresh);
+        setQuestions(loaded.questions);
+        setUsedBackup(loaded.usedBackup);
         setPhase("playing");
       })
       .catch((err: unknown) => {
@@ -112,6 +118,10 @@ export default function Quiz({ title }: QuizProps) {
   return (
     <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-2xl shadow-violet-950/50 backdrop-blur-xl sm:p-8">
       <QuizHeader title={title} subtitle={subtitle} score={inGame ? score : undefined} total={inGame ? total : undefined} />
+
+      {inGame && usedBackup && settings && (
+        <BackupNotification categoryName={getCategoryName(settings.categoryId, categories)} />
+      )}
 
       {inGame && (
         <div className="mt-5">
