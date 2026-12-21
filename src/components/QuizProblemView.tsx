@@ -8,6 +8,8 @@ interface QuizProblemViewProps {
   categories: Category[];
   onTry: (settings: QuizSettings) => void;
   onBackToStart: () => void;
+  /** Clears the "already seen" history so questions can be played again. */
+  onResetHistory: () => void;
 }
 
 function describe(problem: QuizProblem, categoryName: string) {
@@ -32,6 +34,17 @@ function describe(problem: QuizProblem, categoryName: string) {
         ),
       };
     }
+    case "exhausted":
+      return {
+        title: "You've seen these questions",
+        message: (
+          <>
+            You&apos;ve already played the available <strong>{difficulty}</strong> questions in{" "}
+            <strong>{categoryName}</strong> this session, and we never repeat a question. Try another difficulty or
+            category.
+          </>
+        ),
+      };
     case "error":
       return { title: "We couldn't start this quiz", message: problem.message };
   }
@@ -44,7 +57,13 @@ function alternativeLabel(base: QuizSettings, alt: QuizSettings) {
 }
 
 /** Friendly explanation of why a quiz can't start, with alternatives to pick from. */
-export default function QuizProblemView({ problem, categories, onTry, onBackToStart }: QuizProblemViewProps) {
+export default function QuizProblemView({
+  problem,
+  categories,
+  onTry,
+  onBackToStart,
+  onResetHistory,
+}: QuizProblemViewProps) {
   const { title, message } = describe(problem, getCategoryName(problem.settings.categoryId, categories));
   const alternatives = problem.kind === "error" ? [] : problem.alternatives;
 
@@ -57,7 +76,7 @@ export default function QuizProblemView({ problem, categories, onTry, onBackToSt
             {alternatives.map(({ settings, available }) => (
               <Button key={`${settings.difficulty}-${settings.amount}`} onClick={() => onTry(settings)} className="text-sm">
                 {alternativeLabel(problem.settings, settings)}
-                {available !== null && <span className="text-xs font-normal opacity-80">(up to {available})</span>}
+                {available !== null && <span className="text-xs font-normal opacity-80">(up to {available} left)</span>}
               </Button>
             ))}
           </div>
@@ -68,6 +87,11 @@ export default function QuizProblemView({ problem, categories, onTry, onBackToSt
         <Button variant="secondary" onClick={onBackToStart}>
           ← Change selection
         </Button>
+        {problem.kind === "exhausted" && (
+          <Button variant="secondary" onClick={onResetHistory}>
+            ↺ Reset question history
+          </Button>
+        )}
       </div>
     </QuizStatus>
   );

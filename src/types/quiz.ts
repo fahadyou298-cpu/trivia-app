@@ -27,6 +27,7 @@ export interface QuizAlternative {
 /** Why a quiz couldn't start, with what the player can do instead. */
 export type QuizProblem =
   | { kind: "insufficient"; settings: QuizSettings; available: number | null; alternatives: QuizAlternative[] }
+  | { kind: "exhausted"; settings: QuizSettings; alternatives: QuizAlternative[] }
   | { kind: "error"; settings: QuizSettings; message: string };
 
 /** A quiz question ready for the UI: decoded text and shuffled options. */

@@ -1,8 +1,15 @@
-import type { OpenTdbCategoriesResponse, OpenTdbCountResponse, OpenTdbResponse } from "@/types/opentdb";
+import type {
+  OpenTdbCategoriesResponse,
+  OpenTdbCountResponse,
+  OpenTdbQuestion,
+  OpenTdbResponse,
+  OpenTdbTokenResponse,
+} from "@/types/opentdb";
 import type { Category, Difficulty, Question, QuizProblem, QuizSettings } from "@/types/quiz";
 import { suggestAlternatives } from "./alternatives";
-import { OPEN_TDB_CATEGORIES } from "./categories";
-import { isValidQuestion, toQuestion } from "./questionFormat";
+import { getCategoryName, OPEN_TDB_CATEGORIES } from "./categories";
+import { isValidQuestion, normalizeQuestionText, toQuestion } from "./questionFormat";
+import { clearStoredToken, countSeenIn, getSeenQuestions, getStoredToken, storeToken } from "./questionHistory";
 
 const BASE_URL = "https://opentdb.com";
 /** Open Trivia DB allows one request per IP every 5 seconds. */
@@ -49,44 +56,89 @@ export async function fetchCategoryCounts(categoryId: number): Promise<Record<Di
   }
 }
 
-async function insufficientProblem(settings: QuizSettings): Promise<QuizProblem> {
+/**
+ * Explains why the API couldn't supply enough questions: either the category
+ * doesn't have that many at all ("insufficient"), or this session has already
+ * used them up ("exhausted").
+ */
+async function notEnoughProblem(settings: QuizSettings): Promise<QuizProblem> {
   const counts = await fetchCategoryCounts(settings.categoryId);
-  return {
-    kind: "insufficient",
-    settings,
-    available: counts ? counts[settings.difficulty] : null,
-    alternatives: suggestAlternatives(settings, counts),
+  const category = getCategoryName(settings.categoryId);
+  const seenIn = (d: Difficulty) => countSeenIn(category, d);
+
+  // Questions still unseen this session, per difficulty.
+  const remaining = counts && {
+    easy: Math.max(0, counts.easy - seenIn("easy")),
+    medium: Math.max(0, counts.medium - seenIn("medium")),
+    hard: Math.max(0, counts.hard - seenIn("hard")),
   };
+  const alternatives = suggestAlternatives(settings, remaining);
+  const total = counts ? counts[settings.difficulty] : null;
+
+  if (seenIn(settings.difficulty) > 0 && (total === null || total >= settings.amount)) {
+    return { kind: "exhausted", settings, alternatives };
+  }
+  return { kind: "insufficient", settings, available: total, alternatives };
 }
 
-export function buildQuestionsUrl({ amount, categoryId, difficulty }: QuizSettings): string {
+/** Gets this session's Open Trivia DB token, requesting a new one if needed. */
+async function getSessionToken(forceNew = false): Promise<string | null> {
+  if (!forceNew) {
+    const stored = getStoredToken();
+    if (stored) return stored;
+  }
+  try {
+    const data = await getJson<OpenTdbTokenResponse>(`${BASE_URL}/api_token.php?command=request`);
+    if (data.response_code === 0 && data.token) {
+      storeToken(data.token);
+      return data.token;
+    }
+  } catch {
+    // Without a token the local "seen" list still prevents repeats.
+  }
+  return null;
+}
+
+export function buildQuestionsUrl(
+  { categoryId, difficulty }: Pick<QuizSettings, "categoryId" | "difficulty">,
+  amount: number,
+  token?: string | null,
+): string {
   const params = new URLSearchParams({
     amount: String(amount),
     category: String(categoryId),
     difficulty,
     type: "multiple",
   });
+  if (token) params.set("token", token);
   return `${BASE_URL}/api.php?${params}`;
 }
 
-/** Fetches exactly `amount` multiple-choice questions for the chosen category and difficulty. */
-export async function fetchLiveQuestions(settings: QuizSettings): Promise<Question[]> {
-  const url = buildQuestionsUrl(settings);
+/** One request for `amount` questions; handles rate limits and expired tokens. */
+async function requestQuestions(settings: QuizSettings, amount: number): Promise<OpenTdbQuestion[]> {
+  let token = await getSessionToken();
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const res = await fetch(url, { cache: "no-store" });
+    const res = await fetch(buildQuestionsUrl(settings, amount, token), { cache: "no-store" });
+
     if (res.status !== 429) {
       if (!res.ok) throw new Error(`Trivia service responded with HTTP ${res.status}.`);
       const data = (await res.json()) as OpenTdbResponse;
 
-      if (data.response_code === 0) {
-        const valid = data.results.filter((q) => q.type === "multiple" && isValidQuestion(q));
-        if (valid.length < settings.amount) throw new QuizProblemError(await insufficientProblem(settings));
-        return valid.slice(0, settings.amount).map(toQuestion);
-      }
-      if (data.response_code === 1) throw new QuizProblemError(await insufficientProblem(settings));
-      if (data.response_code !== 5) {
-        throw new QuizProblemError({ kind: "error", settings, message: "The trivia service rejected this request." });
+      switch (data.response_code) {
+        case 0:
+          return data.results;
+        case 1: // not enough questions for the query
+        case 4: // token has no unused questions left for the query
+          throw new QuizProblemError(await notEnoughProblem(settings));
+        case 3: // token expired or unknown
+          clearStoredToken();
+          token = await getSessionToken(true);
+          continue;
+        case 5: // rate limited; wait and retry
+          break;
+        default:
+          throw new QuizProblemError({ kind: "error", settings, message: "The trivia service rejected this request." });
       }
     }
     if (attempt < MAX_ATTEMPTS) await wait(RATE_LIMIT_WAIT_MS);
@@ -96,4 +148,28 @@ export async function fetchLiveQuestions(settings: QuizSettings): Promise<Questi
     settings,
     message: "The trivia service is busy right now. Please wait a few seconds and try again.",
   });
+}
+
+/**
+ * Fetches `amount` multiple-choice questions for the chosen category and
+ * difficulty that the player hasn't seen this session.
+ */
+export async function fetchLiveQuestions(settings: QuizSettings): Promise<Question[]> {
+  const seen = getSeenQuestions();
+  const picked = new Map<string, OpenTdbQuestion>();
+  const MAX_TOP_UPS = 2;
+
+  for (let round = 0; round <= MAX_TOP_UPS && picked.size < settings.amount; round++) {
+    if (round > 0) await wait(RATE_LIMIT_WAIT_MS);
+    // Later rounds only top up questions that were dropped as duplicates or invalid.
+    const batch = await requestQuestions(settings, settings.amount - picked.size);
+
+    for (const q of batch) {
+      const key = normalizeQuestionText(q.question);
+      if (q.type === "multiple" && isValidQuestion(q) && !seen.has(key) && !picked.has(key)) picked.set(key, q);
+    }
+  }
+
+  if (picked.size < settings.amount) throw new QuizProblemError(await notEnoughProblem(settings));
+  return [...picked.values()].slice(0, settings.amount).map(toQuestion);
 }

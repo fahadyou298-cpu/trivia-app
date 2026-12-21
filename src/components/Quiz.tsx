@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Category, Question, QuizProblem, QuizSettings } from "@/types/quiz";
 import { getCategoryName, OPEN_TDB_CATEGORIES } from "@/lib/categories";
 import { fetchCategories, fetchLiveQuestions, QuizProblemError } from "@/lib/opentdb";
+import { clearQuestionHistory, markQuestionSeen } from "@/lib/questionHistory";
 import QuizHeader from "./QuizHeader";
 import ProgressBar from "./ProgressBar";
 import QuestionCard from "./QuestionCard";
@@ -80,6 +81,11 @@ export default function Quiz({ title }: QuizProps) {
 
   const total = settings?.amount ?? 0;
   const question = questions[currentIndex];
+
+  // Record each question as soon as it is shown, so it is never repeated this session.
+  useEffect(() => {
+    if (phase === "playing" && question) markQuestionSeen(question.id, question.category, question.difficulty);
+  }, [phase, question]);
   const answered = selectedIndex !== null;
   const isLast = currentIndex === questions.length - 1;
   const completed = phase === "finished" ? total : phase === "playing" ? currentIndex + (answered ? 1 : 0) : 0;
@@ -126,7 +132,16 @@ export default function Quiz({ title }: QuizProps) {
         {phase === "loading" && <QuizStatus variant="loading" message="Loading fresh questions…" />}
 
         {phase === "problem" && problem && (
-          <QuizProblemView problem={problem} categories={categories} onTry={startGame} onBackToStart={backToStart} />
+          <QuizProblemView
+            problem={problem}
+            categories={categories}
+            onTry={startGame}
+            onBackToStart={backToStart}
+            onResetHistory={() => {
+              clearQuestionHistory();
+              startGame(problem.settings);
+            }}
+          />
         )}
 
         {phase === "finished" && settings && (
