@@ -51,11 +51,11 @@ export default function QuestionCard({
         ))}
       </div>
 
-      <div aria-live="polite" className="min-h-[4.5rem]">
+      <div aria-live="polite" className="mt-5 min-h-[8.5rem] sm:min-h-[6.5rem]">
         {answered && (
           <div
             data-testid="feedback"
-            className={`mt-5 animate-fade-up rounded-2xl border px-4 py-3 ${
+            className={`animate-fade-up rounded-2xl border px-4 py-3 ${
               isCorrect
                 ? "border-emerald-400/40 bg-emerald-500/10"
                 : "border-rose-400/40 bg-rose-500/10"
